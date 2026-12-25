@@ -1,0 +1,53 @@
+name: Build ENSAI APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v4
+
+      - name: ZIP dosyasını aç
+        run: |
+          unzip -o untitled.zip -d app_src
+          if [ -f "app_src/package.json" ]; then
+            cp -r app_src/* .
+          else
+            SUBDIR=$(find app_src -maxdepth 2 -name "package.json" -exec dirname {} \; | head -n 1)
+            cp -r "$SUBDIR"/* .
+          fi
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Bağımlılıkları yükle ve build al
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+
+      - name: Capacitor Android ekle ve APK derle
+        run: |
+          npm install @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
+          npx cap init "ENSAI" "com.ensai.app" --web-dir dist || true
+          npx cap add android || true
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+
+      - name: APK dosyasını kaydet
+        uses: actions/upload-artifact@v4
+        with:
+          name: ENSAI-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
